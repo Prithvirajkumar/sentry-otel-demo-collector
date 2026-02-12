@@ -1,5 +1,5 @@
 # OpenTelemetry Collector Configuration
-# Routes traces and logs from Node.js apps to Sentry.io
+# Routes traces and logs from Node.js apps to Sentry.io based on service name
 
 receivers:
   # OTLP receiver for HTTP protocol (default port 4318)
@@ -22,6 +22,23 @@ processors:
       - key: deployment.environment
         value: production
         action: insert
+
+connectors:
+  # Routing connector for traces - routes based on service.name
+  routing/traces:
+    default_pipelines: [traces/frontend]
+    error_mode: ignore
+    table:
+      - statement: route() where resource.attributes["service.name"] == "typing-game-backend"
+        pipelines: [traces/backend]
+
+  # Routing connector for logs - routes based on service.name
+  routing/logs:
+    default_pipelines: [logs/frontend]
+    error_mode: ignore
+    table:
+      - statement: route() where resource.attributes["service.name"] == "typing-game-backend"
+        pipelines: [logs/backend]
 
 exporters:
   # Exporter for backend traces and logs
@@ -52,15 +69,34 @@ exporters:
 
 service:
   pipelines:
+    # Initial pipelines receive data and route it
     traces:
       receivers: [otlp]
       processors: [resource, batch]
-      exporters: [otlphttp/backend, otlphttp/frontend, debug]
-    
+      exporters: [routing/traces, debug]
+
     logs:
       receivers: [otlp]
       processors: [resource, batch]
-      exporters: [otlphttp/backend, otlphttp/frontend, debug]
+      exporters: [routing/logs, debug]
+
+    # Backend-specific pipelines
+    traces/backend:
+      receivers: [routing/traces]
+      exporters: [otlphttp/backend]
+
+    logs/backend:
+      receivers: [routing/logs]
+      exporters: [otlphttp/backend]
+
+    # Frontend-specific pipelines
+    traces/frontend:
+      receivers: [routing/traces]
+      exporters: [otlphttp/frontend]
+
+    logs/frontend:
+      receivers: [routing/logs]
+      exporters: [otlphttp/frontend]
 
   telemetry:
     logs:

@@ -6,6 +6,7 @@ const {
   BatchLogRecordProcessor,
 } = require("@opentelemetry/sdk-logs");
 const { OTLPLogExporter } = require("@opentelemetry/exporter-logs-otlp-http");
+const { resourceFromAttributes } = require("@opentelemetry/resources");
 
 // Configure OTLP log exporter to send to local OTel Collector
 const logExporter = new OTLPLogExporter({
@@ -13,8 +14,11 @@ const logExporter = new OTLPLogExporter({
   // No auth headers needed for local collector
 });
 
-// Set up OTel logger provider with Sentry exporter
+// Set up OTel logger provider with service name and Sentry exporter
 const loggerProvider = new LoggerProvider({
+  resource: resourceFromAttributes({
+    "service.name": "typing-game-backend", // Service name for log routing
+  }),
   processors: [new BatchLogRecordProcessor(logExporter)], // Batch processor for efficient log export
 });
 const logger = loggerProvider.getLogger("default", "1.0.0"); // Main logger instance
